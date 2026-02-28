@@ -1,0 +1,34 @@
+# Add-on compose file for existing n8n setups.
+# Usage: docker compose -f docker-compose.yml -f docker/docker-compose.propack.yml up -d
+
+services:
+  n8n-propack:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: n8n-propack
+    restart: unless-stopped
+    ports:
+      - "${PROPACK_PORT:-3100}:3100"
+    environment:
+      - N8N_API_URL=${N8N_API_URL:-http://n8n:5678/api/v1}
+      - N8N_API_KEY=${N8N_API_KEY}
+      - GITHUB_TOKEN=${GITHUB_TOKEN}
+      - GITHUB_REPO=${GITHUB_REPO}
+      - PROPACK_PORT=3100
+      - PROPACK_API_KEY=${PROPACK_API_KEY}
+      - QUEUE_BACKEND=${QUEUE_BACKEND:-sqlite}
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379}
+    volumes:
+      - propack-data:/app/data
+    networks:
+      - n8n-network
+    depends_on:
+      - n8n
+
+volumes:
+  propack-data:
+
+networks:
+  n8n-network:
+    external: true

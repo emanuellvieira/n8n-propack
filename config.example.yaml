@@ -1,0 +1,47 @@
+# n8n-propack configuration
+# Copy this file to config.yaml and update with your settings.
+# Environment variables in .env override values set here.
+
+# n8n instance connection
+n8n:
+  apiUrl: "http://localhost:5678/api/v1"
+  apiKey: "your-n8n-api-key"
+
+# GitHub repository for workflow sync
+github:
+  token: "ghp_your-github-token"
+  repo: "owner/repo"
+  branch: "main"
+  # Directory in the repo where workflows are stored
+  workflowPath: "workflows"
+
+# API server settings
+server:
+  port: 3100
+  # Optional: protect the API with a key (sent via X-Api-Key header)
+  # apiKey: "your-propack-api-key"
+
+# Job queue configuration
+queue:
+  # Backend: "sqlite" (default, no extra deps) or "redis" (requires Redis)
+  backend: "sqlite"
+  # Path for SQLite database (relative to working directory)
+  sqlitePath: "./data/queue.sqlite"
+  # Redis connection (only used when backend is "redis")
+  # redis:
+  #   url: "redis://localhost:6379"
+
+# Workflow sync settings
+sync:
+  enabled: false
+  # Cron expression for automatic sync (default: every 5 minutes)
+  cron: "*/5 * * * *"
+  # Sync direction: "push" (n8n → GitHub), "pull" (GitHub → n8n), "bidirectional"
+  direction: "bidirectional"
+
+# Logging
+logging:
+  # Level: trace, debug, info, warn, error, fatal
+  level: "info"
+  # Pretty-print logs (disable in production)
+  pretty: false
