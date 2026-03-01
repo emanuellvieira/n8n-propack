@@ -30,12 +30,12 @@ export const configSchema = z.object({
     enabled: z.boolean().default(false),
     cron: z.string().default('*/5 * * * *'),
     direction: z.enum(['push', 'pull', 'bidirectional']).default('bidirectional'),
-  }),
+  }).default({}),
 
   logging: z.object({
     level: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal']).default('info'),
     pretty: z.boolean().default(false),
-  }),
+  }).default({}),
 });
 
 export type Config = z.infer<typeof configSchema>;
