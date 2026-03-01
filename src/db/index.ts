@@ -4,12 +4,13 @@ import Database from 'better-sqlite3';
 import type { Logger } from '../core/logger.js';
 import { Migrator } from './migrator.js';
 import { migration001 } from './migrations/001_initial.js';
+import { migration002 } from './migrations/002_variables.js';
 
 // ---------------------------------------------------------------------------
 // All migrations in order
 // ---------------------------------------------------------------------------
 
-const allMigrations = [migration001];
+const allMigrations = [migration001, migration002];
 
 // ---------------------------------------------------------------------------
 // Database initializer

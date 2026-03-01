@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "Companion app for n8n Community Edition — GitHub workflow sync & job queue system",
   "main": "dist/index.js",
+  "bin": {
+    "propack-vars": "dist/cli/vars-cli.js"
+  },
   "type": "module",
   "engines": {
     "node": ">=20.0.0"

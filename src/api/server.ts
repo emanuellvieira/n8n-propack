@@ -15,6 +15,8 @@ import { createHealthRouter } from './routes/health.js';
 import { createSyncRouter } from './routes/sync.js';
 import { createQueueRouter } from './routes/queue.js';
 import { createWorkflowRouter } from './routes/workflows.js';
+import { createVarsRouter } from './routes/vars.js';
+import type { VariableRepository } from '../store/repository.js';
 
 // ---------------------------------------------------------------------------
 // Dependencies that the server needs
@@ -28,6 +30,7 @@ export interface ServerDeps {
   syncEngine: SyncEngine;
   queueManager: QueueManager;
   dbHealthy: () => boolean;
+  varsRepository?: VariableRepository;
 }
 
 // ---------------------------------------------------------------------------
@@ -88,8 +91,8 @@ export function createServer(deps: ServerDeps) {
     skipPaths: ['/health'],
   }));
 
-  // Auth (skip /health and /api/metrics)
-  app.use(createAuthMiddleware(config.server.apiKey, ['/health', '/api/metrics']));
+  // Auth (skip /health, /api/metrics; skip GET /api/vars/* for network-guarded reads)
+  app.use(createAuthMiddleware(config.server.apiKey, ['/health', '/api/metrics'], ['/api/vars']));
 
   // --------------- Routes ---------------
 
@@ -102,6 +105,14 @@ export function createServer(deps: ServerDeps) {
   app.use(createSyncRouter({ syncEngine: deps.syncEngine }));
   app.use(createQueueRouter({ queueManager: deps.queueManager }));
   app.use(createWorkflowRouter({ n8n: deps.n8n, syncEngine: deps.syncEngine }));
+
+  // Variables store routes
+  if (deps.varsRepository) {
+    app.use(createVarsRouter({
+      varsRepository: deps.varsRepository,
+      allowExternalReads: config.store.allowExternalReads,
+    }));
+  }
 
   // Metrics endpoint
   app.get('/api/metrics', (req, res) => {

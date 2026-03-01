@@ -50,3 +50,10 @@ export class AuthError extends PropackError {
     this.name = 'AuthError';
   }
 }
+
+export class StoreError extends PropackError {
+  constructor(message: string, statusCode = 500) {
+    super(message, 'STORE_ERROR', statusCode);
+    this.name = 'StoreError';
+  }
+}

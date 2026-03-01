@@ -12,6 +12,8 @@ import { SyncEngine } from './sync/engine.js';
 import { QueueManager } from './queue/manager.js';
 import { QueueWorker } from './queue/worker.js';
 import { createServer } from './api/server.js';
+import { VariableRepository } from './store/repository.js';
+import type Database from 'better-sqlite3';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -55,6 +57,7 @@ async function main() {
   logger.info(`  GitHub:   ${config.github.repo} (branch: ${config.github.branch})`);
   logger.info(`  Queue:    ${config.queue.backend}`);
   logger.info(`  Sync:     ${config.sync.enabled ? `enabled (${config.sync.cron})` : 'disabled'}`);
+  logger.info(`  Vars:     encryption ${config.store.encryptionKey ? 'enabled' : 'disabled'}`);
   logger.info('='.repeat(60));
 
   // ----- Database path -----
@@ -63,6 +66,7 @@ async function main() {
     : './data/propack.db');
 
   // ----- Shared references (populated during init) -----
+  let db: Database.Database;
   let n8nClient: N8nClient;
   let githubClient: GitHubClient;
   let stateManager: SyncStateManager;
@@ -76,7 +80,7 @@ async function main() {
 
     initDatabase: () => {
       const t = performance.now();
-      const db = initDatabase(dbPath, logger);
+      db = initDatabase(dbPath, logger);
       logger.info({ elapsed: elapsed(t) }, 'Database initialized');
       return db;
     },
@@ -150,6 +154,12 @@ async function main() {
     },
 
     startServer: () => {
+      const varsRepository = new VariableRepository(db, logger, config.store.encryptionKey);
+      logger.info(
+        { total: varsRepository.count(), sensitive: varsRepository.countSensitive() },
+        'Variables store loaded',
+      );
+
       const { start } = createServer({
         config,
         logger,
@@ -157,6 +167,7 @@ async function main() {
         github: githubClient,
         syncEngine,
         queueManager,
+        varsRepository,
         dbHealthy: () => {
           try {
             stateManager.getAllStates();

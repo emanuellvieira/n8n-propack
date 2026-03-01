@@ -26,6 +26,7 @@ export function makeConfig(overrides?: Partial<Config>): Config {
     queue: { backend: 'sqlite', sqlitePath: ':memory:' },
     sync: { enabled: false, cron: '*/5 * * * *', direction: 'bidirectional' },
     logging: { level: 'info', pretty: false },
+    store: { allowExternalReads: false },
     ...overrides,
   };
 }

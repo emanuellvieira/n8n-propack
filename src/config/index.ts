@@ -41,6 +41,11 @@ function mergeEnvOverrides(base: Record<string, unknown>): Record<string, unknow
         redis: { url: env.REDIS_URL },
       }),
     },
+    store: {
+      ...(base.store as Record<string, unknown> | undefined),
+      ...(env.PROPACK_ENCRYPTION_KEY && { encryptionKey: env.PROPACK_ENCRYPTION_KEY }),
+      ...(env.VARS_ALLOW_EXTERNAL === 'true' && { allowExternalReads: true }),
+    },
   };
 }
 

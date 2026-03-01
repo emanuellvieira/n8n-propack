@@ -1,0 +1,45 @@
+{
+  "name": "ProPack Vars Loader",
+  "nodes": [
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.PROPACK_URL || 'http://propack:3100' }}/api/vars",
+        "options": {}
+      },
+      "id": "vars-loader-http",
+      "name": "Load ProPack Variables",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {},
+      "id": "vars-loader-start",
+      "name": "On Execute",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [50, 300]
+    }
+  ],
+  "connections": {
+    "On Execute": {
+      "main": [
+        [
+          {
+            "node": "Load ProPack Variables",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateId": "propack-vars-loader",
+    "description": "Sub-workflow that loads all ProPack variables as a flat key-value object. Call this from other workflows using the 'Execute Workflow' node, then access values via {{ $json.MY_VAR_NAME }}. No API key needed — reads are network-guarded (internal access only)."
+  }
+}

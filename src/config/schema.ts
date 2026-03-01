@@ -36,6 +36,11 @@ export const configSchema = z.object({
     level: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal']).default('info'),
     pretty: z.boolean().default(false),
   }).default({}),
+
+  store: z.object({
+    encryptionKey: z.string().min(32).optional(),
+    allowExternalReads: z.boolean().default(false),
+  }).default({}),
 });
 
 export type Config = z.infer<typeof configSchema>;
