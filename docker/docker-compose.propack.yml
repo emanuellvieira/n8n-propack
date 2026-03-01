@@ -1,34 +1,72 @@
-# Add-on compose file for existing n8n setups.
-# Usage: docker compose -f docker-compose.yml -f docker/docker-compose.propack.yml up -d
+# ============================================================================
+# n8n-propack — Add-on for existing n8n installations
+# ============================================================================
+#
+# This compose file adds n8n-propack alongside an already-running n8n instance.
+#
+# Quick start:
+#   1. Copy docker/.env.example to docker/.env and fill in your values
+#   2. Run: docker compose -f docker/docker-compose.propack.yml up -d
+#
+# Connecting to your existing n8n network:
+#   If your n8n runs in Docker, propack must join the same network.
+#   Find the network name:   docker network ls | grep n8n
+#   Then set N8N_DOCKER_NETWORK below (default: n8n_default).
+#
+# If n8n runs on the host (bare metal / systemd):
+#   Set N8N_API_URL=http://host.docker.internal:5678/api/v1 in .env
+#   and remove the external network section below.
+# ============================================================================
 
 services:
-  n8n-propack:
+  propack:
     build:
       context: ..
       dockerfile: docker/Dockerfile
+    image: n8n-propack:latest
     container_name: n8n-propack
     restart: unless-stopped
+
     ports:
-      - "${PROPACK_PORT:-3100}:3100"
+      - "${PROPACK_PORT:-3500}:3500"
+
     environment:
       - N8N_API_URL=${N8N_API_URL:-http://n8n:5678/api/v1}
-      - N8N_API_KEY=${N8N_API_KEY}
-      - GITHUB_TOKEN=${GITHUB_TOKEN}
-      - GITHUB_REPO=${GITHUB_REPO}
-      - PROPACK_PORT=3100
+      - N8N_API_KEY=${N8N_API_KEY:?Set N8N_API_KEY in .env}
+      - GITHUB_TOKEN=${GITHUB_TOKEN:?Set GITHUB_TOKEN in .env}
+      - GITHUB_REPO=${GITHUB_REPO:?Set GITHUB_REPO in .env}
+      - PROPACK_PORT=3500
       - PROPACK_API_KEY=${PROPACK_API_KEY}
       - QUEUE_BACKEND=${QUEUE_BACKEND:-sqlite}
-      - REDIS_URL=${REDIS_URL:-redis://redis:6379}
+      - REDIS_URL=${REDIS_URL:-}
+
     volumes:
-      - propack-data:/app/data
+      - propack-data:/data
+
     networks:
       - n8n-network
-    depends_on:
-      - n8n
+
+    # Traefik reverse proxy labels (optional — uncomment to enable)
+    # labels:
+    #   - "traefik.enable=true"
+    #   - "traefik.http.routers.propack.rule=Host(`propack.yourdomain.com`)"
+    #   - "traefik.http.routers.propack.entrypoints=websecure"
+    #   - "traefik.http.routers.propack.tls.certresolver=letsencrypt"
+    #   - "traefik.http.services.propack.loadbalancer.server.port=3500"
+
+    # nginx-proxy labels (optional — uncomment to enable)
+    # labels:
+    #   - "VIRTUAL_HOST=propack.yourdomain.com"
+    #   - "VIRTUAL_PORT=3500"
+    #   - "LETSENCRYPT_HOST=propack.yourdomain.com"
 
 volumes:
   propack-data:
+    driver: local
 
 networks:
   n8n-network:
+    # Join the existing n8n Docker network.
+    # Find the name with: docker network ls | grep n8n
     external: true
+    name: ${N8N_DOCKER_NETWORK:-n8n_default}

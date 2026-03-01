@@ -1,6 +1,6 @@
 {
   "name": "n8n-propack",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Companion app for n8n Community Edition — GitHub workflow sync & job queue system",
   "main": "dist/index.js",
   "type": "module",
@@ -12,6 +12,7 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "lint": "eslint 'src/**/*.ts' 'tests/**/*.ts'",
     "lint:fix": "eslint 'src/**/*.ts' 'tests/**/*.ts' --fix",

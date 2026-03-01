@@ -18,16 +18,22 @@ export class ConfigError extends PropackError {
 }
 
 export class N8nApiError extends PropackError {
-  constructor(message: string, statusCode = 502) {
+  public readonly responseBody?: unknown;
+
+  constructor(message: string, statusCode = 502, responseBody?: unknown) {
     super(message, 'N8N_API_ERROR', statusCode);
     this.name = 'N8nApiError';
+    this.responseBody = responseBody;
   }
 }
 
 export class GitHubApiError extends PropackError {
-  constructor(message: string, statusCode = 502) {
+  public readonly responseBody?: unknown;
+
+  constructor(message: string, statusCode = 502, responseBody?: unknown) {
     super(message, 'GITHUB_API_ERROR', statusCode);
     this.name = 'GitHubApiError';
+    this.responseBody = responseBody;
   }
 }
 

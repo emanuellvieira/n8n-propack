@@ -5,6 +5,8 @@ dist/
 
 # Environment
 .env
+.env.*
+!.env.example
 config.yaml
 
 # OS
@@ -24,6 +26,7 @@ logs/
 # Database
 *.sqlite
 *.sqlite3
+*.db
 data/
 
 # Docker
@@ -31,3 +34,7 @@ docker-compose.override.yml
 
 # Coverage
 coverage/
+
+# Temporary
+tmp/
+.tmp/

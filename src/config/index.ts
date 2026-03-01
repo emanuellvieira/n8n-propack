@@ -36,6 +36,7 @@ function mergeEnvOverrides(base: Record<string, unknown>): Record<string, unknow
     queue: {
       ...(base.queue as Record<string, unknown> | undefined),
       ...(env.QUEUE_BACKEND && { backend: env.QUEUE_BACKEND }),
+      ...(env.QUEUE_SQLITE_PATH && { sqlitePath: env.QUEUE_SQLITE_PATH }),
       ...(env.REDIS_URL && {
         redis: { url: env.REDIS_URL },
       }),

@@ -1,0 +1,136 @@
+# ============================================================================
+# n8n + propack — Complete fresh stack
+# ============================================================================
+#
+# Starts n8n, PostgreSQL, and n8n-propack from scratch.
+# Everything is pre-configured to work together out of the box.
+#
+# Quick start:
+#   1. Copy docker/.env.example to docker/.env and fill in your values
+#   2. Run: docker compose -f docker/docker-compose.full.yml up -d
+#   3. Open n8n at http://localhost:5678 — complete setup wizard
+#   4. Generate an API key in n8n: Settings > API > Create API Key
+#   5. Add the key to docker/.env as N8N_API_KEY
+#   6. Restart: docker compose -f docker/docker-compose.full.yml up -d
+#   7. Open propack at http://localhost:3500/health
+# ============================================================================
+
+services:
+  # --------------------------------------------------------------------------
+  # PostgreSQL — n8n database
+  # --------------------------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    container_name: n8n-postgres
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-n8n}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-n8n_password}
+      POSTGRES_DB: ${POSTGRES_DB:-n8n}
+
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+    networks:
+      - n8n-network
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-n8n}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # --------------------------------------------------------------------------
+  # n8n — Workflow automation
+  # --------------------------------------------------------------------------
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: n8n
+    restart: unless-stopped
+
+    ports:
+      - "${N8N_PORT:-5678}:5678"
+
+    environment:
+      - DB_TYPE=postgresdb
+      - DB_POSTGRESDB_HOST=postgres
+      - DB_POSTGRESDB_PORT=5432
+      - DB_POSTGRESDB_DATABASE=${POSTGRES_DB:-n8n}
+      - DB_POSTGRESDB_USER=${POSTGRES_USER:-n8n}
+      - DB_POSTGRESDB_PASSWORD=${POSTGRES_PASSWORD:-n8n_password}
+      - N8N_HOST=${N8N_HOST:-localhost}
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=${N8N_PROTOCOL:-http}
+      - WEBHOOK_URL=${WEBHOOK_URL:-http://localhost:5678/}
+      - GENERIC_TIMEZONE=${GENERIC_TIMEZONE:-UTC}
+
+    volumes:
+      - n8n-data:/home/node/.n8n
+
+    networks:
+      - n8n-network
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:5678/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # --------------------------------------------------------------------------
+  # n8n-propack — GitHub sync + job queue
+  # --------------------------------------------------------------------------
+  propack:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: n8n-propack:latest
+    container_name: n8n-propack
+    restart: unless-stopped
+
+    ports:
+      - "${PROPACK_PORT:-3500}:3500"
+
+    environment:
+      - N8N_API_URL=http://n8n:5678/api/v1
+      - N8N_API_KEY=${N8N_API_KEY:-}
+      - GITHUB_TOKEN=${GITHUB_TOKEN:?Set GITHUB_TOKEN in .env}
+      - GITHUB_REPO=${GITHUB_REPO:?Set GITHUB_REPO in .env}
+      - PROPACK_PORT=3500
+      - PROPACK_API_KEY=${PROPACK_API_KEY:-}
+      - QUEUE_BACKEND=${QUEUE_BACKEND:-sqlite}
+
+    volumes:
+      - propack-data:/data
+
+    networks:
+      - n8n-network
+
+    depends_on:
+      n8n:
+        condition: service_healthy
+
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:3500/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  postgres-data:
+    driver: local
+  n8n-data:
+    driver: local
+  propack-data:
+    driver: local
+
+networks:
+  n8n-network:
+    driver: bridge
