@@ -1,7 +1,7 @@
 <p align="center">
   <h1 align="center">n8n-propack</h1>
   <p align="center">
-    <strong>GitHub sync & job queue for n8n Community Edition</strong>
+    <strong>GitHub sync, job queue & variables store for n8n Community Edition</strong>
   </p>
   <p align="center">
     <a href="https://github.com/emanuellvieira/n8n-propack/actions/workflows/ci.yml"><img src="https://github.com/emanuellvieira/n8n-propack/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -13,7 +13,7 @@
 
 ---
 
-n8n-propack is a companion service that adds version control and job queue capabilities to your self-hosted n8n instance. It runs as a lightweight Docker sidecar and connects to n8n via its REST API.
+n8n-propack is a companion service that adds version control, job queue, and a global variables store to your self-hosted n8n instance. It runs as a lightweight Docker sidecar and connects to n8n via its REST API.
 
 ## Why n8n-propack?
 
@@ -26,12 +26,16 @@ If you self-host n8n Community Edition, you've probably run into these problems:
 | No reliable way to trigger workflows externally | Job queue with priority, retry logic, and scheduled execution |
 | Workflows are only in n8n's database | GitHub becomes your backup — recoverable even if n8n's DB is lost |
 | No audit trail of changes | Git history shows who changed what and when |
+| `$vars` requires Enterprise license | Global variables store with AES-256 encryption — accessible from any workflow via HTTP |
+| API keys hardcoded in workflows | Encrypted variable store keeps secrets out of workflow JSON (and out of GitHub) |
 
 ## Features
 
 - **GitHub Sync** — Push workflows to GitHub automatically. Restore from any commit. Full diff tracking.
 - **Job Queue** — Enqueue workflow executions with priority, retry, and scheduling. SQLite or Redis backends.
-- **REST API** — 15+ endpoints for sync control, queue management, and health monitoring.
+- **Variables Store** — Encrypted key-value store accessible from any workflow via `GET /api/vars`. Replaces the Enterprise-only `$vars` feature.
+- **REST API** — 20+ endpoints for sync control, queue management, variables, and health monitoring.
+- **CLI Tools** — `propack-vars` CLI for managing variables directly from the terminal.
 - **Docker Ready** — Multi-stage image, add-on compose for existing n8n, full-stack compose for fresh setups.
 - **One-Line Install** — Interactive VPS installer that auto-detects your existing n8n instance.
 - **Zero Config Default** — SQLite backend, sensible defaults. Just add your API keys and go.
@@ -94,7 +98,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for component diagrams, data fl
 
 ## API Quick Reference
 
-All `/api/*` endpoints require `x-propack-api-key` header (if configured).
+All `/api/*` endpoints require `x-propack-api-key` header (if configured). Variable read endpoints are network-guarded instead (no API key needed from internal networks).
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
@@ -111,6 +115,11 @@ All `/api/*` endpoints require `x-propack-api-key` header (if configured).
 | `GET` | `/api/queue/stats` | Queue statistics |
 | `POST` | `/api/queue/jobs/:id/retry` | Retry a failed job |
 | `DELETE` | `/api/queue/jobs/:id` | Cancel a job |
+| `GET` | `/api/vars` | Get all variables as flat object (network-guarded) |
+| `GET` | `/api/vars/:key` | Get single variable value (network-guarded) |
+| `PUT` | `/api/vars/:key` | Create/update a variable (API key required) |
+| `DELETE` | `/api/vars/:key` | Delete a variable (API key required) |
+| `POST` | `/api/vars/_bulk` | Bulk import variables (API key required) |
 
 Full reference with request/response examples: [docs/API.md](docs/API.md)
 
@@ -125,6 +134,7 @@ Configuration is loaded from environment variables (highest priority) and `confi
 | `GITHUB_REPO` | Yes | Target repo (`owner/repo`) |
 | `PROPACK_API_KEY` | Recommended | Protects propack API endpoints |
 | `QUEUE_BACKEND` | No | `sqlite` (default) or `redis` |
+| `PROPACK_ENCRYPTION_KEY` | No | Master key for encrypting sensitive variables (min 32 chars) |
 
 Full reference: [docs/CONFIGURATION.md](docs/CONFIGURATION.md)
 
@@ -138,6 +148,7 @@ Full reference: [docs/CONFIGURATION.md](docs/CONFIGURATION.md)
 | [Configuration](docs/CONFIGURATION.md) | All environment variables and YAML options |
 | [Sync System](docs/SYNC.md) | How workflow sync works |
 | [Queue System](docs/QUEUE.md) | Job queue, workers, and scheduling |
+| [Variables Store](docs/VARS.md) | Global variables with encryption, API, and CLI |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Common issues and solutions |
 | [Contributing](CONTRIBUTING.md) | Development setup, code style, PR process |
 | [Changelog](CHANGELOG.md) | Release history |
@@ -147,8 +158,9 @@ Full reference: [docs/CONFIGURATION.md](docs/CONFIGURATION.md)
 ```
 src/
 ├── api/           Express server, routes, middleware
-│   ├── middleware/ Auth, error handler
-│   └── routes/    health, sync, queue, workflows
+│   ├── middleware/ Auth, error handler, network guard, rate limit
+│   └── routes/    health, sync, queue, workflows, vars
+├── cli/           CLI tools (propack-vars)
 ├── config/        Config loader + Zod validation
 ├── core/          Logger, errors, scheduler, lifecycle
 ├── db/            SQLite migrator + migrations
@@ -156,6 +168,7 @@ src/
 ├── n8n/           n8n REST API client
 ├── queue/         Job queue system
 │   └── backends/  SQLite and Redis/BullMQ backends
+├── store/         Variables store (encryption, repository)
 ├── sync/          Sync engine, differ, state manager
 └── index.ts       Entry point
 ```

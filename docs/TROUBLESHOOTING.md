@@ -119,6 +119,58 @@ curl -X DELETE http://localhost:3500/api/queue/completed \
   -d '{"olderThanDays": 7}'
 ```
 
+## Variables Store Issues
+
+### "Cannot create sensitive variable: PROPACK_ENCRYPTION_KEY is not configured"
+
+**Cause:** You tried to create a sensitive (encrypted) variable but `PROPACK_ENCRYPTION_KEY` is not set.
+
+**Fix:**
+```bash
+# Generate a key
+openssl rand -hex 32
+
+# Add to .env
+PROPACK_ENCRYPTION_KEY=your-generated-key-here
+
+# Restart propack
+docker compose restart propack
+```
+
+### GET /api/vars returns 403 Forbidden
+
+```json
+{ "error": "Forbidden", "message": "Variable reads restricted to internal network..." }
+```
+
+**Cause:** The request came from a public IP. Variable reads are restricted to private networks by default.
+
+**Fixes:**
+1. Ensure the request comes from within the Docker network (n8n to propack)
+2. If n8n and propack are on different networks, add them to a shared Docker network
+3. For testing, set `VARS_ALLOW_EXTERNAL=true` (not recommended for production)
+
+### Variables show as [ENCRYPTED] or [DECRYPT_ERROR]
+
+**Cause:** `PROPACK_ENCRYPTION_KEY` is missing or was changed after variables were encrypted.
+
+**Fix:** Ensure the key matches the one used when variables were created. If the key was lost, encrypted variables cannot be recovered — delete and recreate them.
+
+### PUT /api/vars returns 400 for key format
+
+Variable keys must be `UPPER_SNAKE_CASE` (e.g., `MY_API_KEY`), 2-50 characters, start with a letter, and not start with `N8N_` or `PROPACK_`.
+
+### propack-vars CLI can't find database
+
+```
+Error: Database not found: ./data/propack.db
+```
+
+**Fix:** Point the CLI to the correct database path:
+```bash
+propack-vars list --db /path/to/your/propack.db
+```
+
 ## Docker Issues
 
 ### Container keeps restarting

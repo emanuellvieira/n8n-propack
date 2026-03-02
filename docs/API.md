@@ -384,6 +384,175 @@ Get the Git commit history for a specific workflow.
 
 ---
 
+## Variables
+
+The Variables Store provides shared configuration for n8n workflows. Read endpoints are network-guarded (private IPs only, no API key needed). Write endpoints require the `x-propack-api-key` header.
+
+Full documentation: [VARS.md](VARS.md)
+
+### GET /api/vars
+
+Get all variables as a flat key-value object. Supports filtering.
+
+**Query parameters:**
+
+| Param | Type | Description |
+|-------|------|-------------|
+| `category` | string | Filter by category |
+| `keys` | string | Comma-separated list of keys to return |
+
+**Example:** `GET /api/vars?category=api-keys`
+
+**Response (200):**
+
+```json
+{
+  "OPENAI_API_KEY": "sk-abc123",
+  "WEBHOOK_URL": "https://example.com/hook",
+  "DB_HOST": "postgres.internal"
+}
+```
+
+### GET /api/vars/:key
+
+Get a single variable value as plain text.
+
+**Example:** `GET /api/vars/OPENAI_API_KEY`
+
+**Response (200):** `text/plain`
+
+```
+sk-abc123
+```
+
+**Response (404):**
+
+```json
+{ "error": "NotFound", "message": "Variable 'UNKNOWN_KEY' not found", "statusCode": 404 }
+```
+
+### GET /api/vars/_meta
+
+Get metadata for all variables (values are masked for sensitive variables).
+
+**Response (200):**
+
+```json
+[
+  {
+    "key": "OPENAI_API_KEY",
+    "value": "[ENCRYPTED]",
+    "sensitive": true,
+    "description": "OpenAI API key",
+    "category": "api-keys",
+    "createdAt": "2025-03-01T12:00:00.000Z",
+    "updatedAt": "2025-03-01T12:00:00.000Z"
+  },
+  {
+    "key": "DB_HOST",
+    "value": "post****",
+    "sensitive": false,
+    "category": "database",
+    "createdAt": "2025-03-01T12:00:00.000Z",
+    "updatedAt": "2025-03-01T12:00:00.000Z"
+  }
+]
+```
+
+### PUT /api/vars/:key
+
+Create or update a variable. Requires `x-propack-api-key`.
+
+**Request body:**
+
+```json
+{
+  "value": "sk-abc123",
+  "sensitive": true,
+  "description": "OpenAI API key",
+  "category": "api-keys"
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `value` | string | Yes | Variable value (max 10,000 chars) |
+| `sensitive` | boolean | No | Encrypt this value. Default: false |
+| `description` | string | No | Human-readable description (max 500 chars) |
+| `category` | string | No | Category for grouping (max 100 chars) |
+
+**Key format:** `UPPER_SNAKE_CASE`, 2-50 characters, must start with a letter. Keys starting with `N8N_` or `PROPACK_` are reserved.
+
+**Response (200):**
+
+```json
+{
+  "key": "OPENAI_API_KEY",
+  "value": "[ENCRYPTED]",
+  "sensitive": true,
+  "description": "OpenAI API key",
+  "category": "api-keys",
+  "createdAt": "2025-03-01T12:00:00.000Z",
+  "updatedAt": "2025-03-01T12:00:00.000Z"
+}
+```
+
+### DELETE /api/vars/:key
+
+Delete a variable. Requires `x-propack-api-key`.
+
+**Response (200):**
+
+```json
+{ "deleted": true, "key": "OPENAI_API_KEY" }
+```
+
+### POST /api/vars/_bulk
+
+Bulk import variables. Requires `x-propack-api-key`.
+
+**Request body:**
+
+```json
+{
+  "variables": [
+    { "key": "DB_HOST", "value": "postgres.internal", "category": "database" },
+    { "key": "DB_PASSWORD", "value": "secret", "sensitive": true, "category": "database" }
+  ],
+  "overwrite": false
+}
+```
+
+**Response (200):**
+
+```json
+{ "created": 2, "updated": 0, "skipped": 0 }
+```
+
+### POST /api/vars/_export
+
+Export all variables. Requires `x-propack-api-key`.
+
+**Request body:**
+
+```json
+{ "includeSensitive": false }
+```
+
+**Response (200):**
+
+```json
+{
+  "count": 5,
+  "variables": [
+    { "key": "DB_HOST", "value": "postgres.internal", "sensitive": false, "category": "database", "createdAt": "...", "updatedAt": "..." },
+    { "key": "SECRET_KEY", "value": "[ENCRYPTED]", "sensitive": true, "category": "api-keys", "createdAt": "...", "updatedAt": "..." }
+  ]
+}
+```
+
+---
+
 ## Error Responses
 
 All errors follow a consistent format:
@@ -408,6 +577,8 @@ All errors follow a consistent format:
 | `QueueError` | 500 | Queue operation failed |
 | `N8nApiError` | 502 | n8n API returned an error |
 | `GitHubApiError` | 502 | GitHub API returned an error |
+| `StoreError` | 400/500 | Variable store operation failed (e.g., missing encryption key) |
+| `Forbidden` | 403 | Network guard blocked external IP for variable reads |
 | `InternalServerError` | 500 | Unexpected error |
 
 ### Validation Error Detail

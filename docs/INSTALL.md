@@ -138,6 +138,8 @@ All configuration is done through environment variables. These can be set in `do
 | `PROPACK_API_KEY` | API key to protect propack endpoints | _(empty = no auth)_ |
 | `QUEUE_BACKEND` | Queue backend: `sqlite` or `redis` | `sqlite` |
 | `REDIS_URL` | Redis connection URL (if using redis backend) | `redis://localhost:6379` |
+| `PROPACK_ENCRYPTION_KEY` | Master key for encrypting sensitive variables (min 32 chars) | _(empty = sensitive vars disabled)_ |
+| `VARS_ALLOW_EXTERNAL` | Allow variable reads from public IPs | `false` |
 | `N8N_DOCKER_NETWORK` | Docker network name for n8n (add-on mode) | `n8n_default` |
 
 ### Full Stack Only
@@ -194,8 +196,11 @@ Once running, the following endpoints are available:
 | POST | `/api/queue/enqueue` | Enqueue a job |
 | GET | `/api/queue/jobs` | List queue jobs |
 | GET | `/api/queue/stats` | Queue statistics |
+| GET | `/api/vars` | Get all variables (network-guarded) |
+| PUT | `/api/vars/:key` | Set a variable (API key required) |
+| DELETE | `/api/vars/:key` | Delete a variable (API key required) |
 
-All `/api/*` endpoints require the `x-propack-api-key` header (if `PROPACK_API_KEY` is set).
+All `/api/*` endpoints require the `x-propack-api-key` header (if `PROPACK_API_KEY` is set), except variable read endpoints which use network-based access control instead.
 
 ## Troubleshooting
 
@@ -281,6 +286,8 @@ rm -rf /opt/n8n-propack
 - The `.env` file contains secrets (API keys, tokens). It is created with `chmod 600` (owner-only read/write)
 - The Docker container runs as a non-root user (`propack`)
 - Set `PROPACK_API_KEY` in production to protect all API endpoints
+- Variable reads are restricted to private IPs by default (Docker internal networks pass automatically)
+- Sensitive variables are encrypted with AES-256-GCM; set `PROPACK_ENCRYPTION_KEY` to enable
 - The Docker socket is not exposed to the container
 - propack only needs outbound access to n8n (internal network) and GitHub (HTTPS)
 - SQLite data is stored in a named Docker volume (`propack-data`)

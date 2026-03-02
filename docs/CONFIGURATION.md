@@ -38,6 +38,13 @@ Environment variables always override values from the YAML file.
 | `QUEUE_SQLITE_PATH` | No | `./data/queue.sqlite` | Path to the SQLite database file |
 | `REDIS_URL` | No | `redis://localhost:6379` | Redis connection URL (only when `QUEUE_BACKEND=redis`) |
 
+### Variables Store
+
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `PROPACK_ENCRYPTION_KEY` | No | — | Master key for encrypting sensitive variables (min 32 chars). Without this, sensitive variables cannot be created. |
+| `VARS_ALLOW_EXTERNAL` | No | `false` | Set to `true` to allow variable reads from public IPs. By default, only private network IPs can read variables. |
+
 ## YAML Configuration
 
 The `config.yaml` file supports all settings. Here's a complete reference:
@@ -77,6 +84,11 @@ sync:
 logging:
   level: "info"                   # trace, debug, info, warn, error, fatal
   pretty: false                   # Pretty-print logs (disable in production)
+
+# Variables store
+store:
+  encryptionKey: "your-32-character-minimum-key-here!"  # Optional
+  allowExternalReads: false       # Allow variable reads from public IPs
 ```
 
 ## Docker Configuration
@@ -122,6 +134,34 @@ Examples:
 - `0 * * * *` — every hour
 - `0 0 * * *` — daily at midnight
 - `0 2 * * 1` — every Monday at 2:00 AM
+
+## Variables Store Configuration
+
+The variables store is always enabled. Encryption for sensitive variables requires `PROPACK_ENCRYPTION_KEY` (min 32 characters).
+
+### Network Guard
+
+By default, `GET /api/vars/*` endpoints only accept requests from private IPs:
+- `127.0.0.0/8` (loopback)
+- `10.0.0.0/8` (private)
+- `172.16.0.0/12` (private)
+- `192.168.0.0/16` (private)
+- `::1` (IPv6 loopback)
+- IPv4-mapped IPv6 (e.g., `::ffff:10.0.0.1`)
+
+In Docker Compose, n8n and propack share an internal network (typically `172.x.x.x`), so reads work automatically without configuration.
+
+Set `VARS_ALLOW_EXTERNAL=true` to allow reads from any IP (not recommended for production).
+
+Write operations (`PUT`, `DELETE`, `POST`) always require the `x-propack-api-key` header, regardless of the network guard setting.
+
+### Generating an Encryption Key
+
+```bash
+openssl rand -hex 32
+```
+
+This produces a 64-character hex string (256 bits). Set it as `PROPACK_ENCRYPTION_KEY`.
 
 ## Validation
 

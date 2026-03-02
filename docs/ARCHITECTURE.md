@@ -33,11 +33,13 @@ graph TD
     subgraph "API Layer"
         SRV[Express Server]
         AUTH[Auth Middleware]
+        NG[Network Guard]
         ERR[Error Handler]
         HR[Health Routes]
         SR[Sync Routes]
         QR[Queue Routes]
         WR[Workflow Routes]
+        VR[Vars Routes]
     end
 
     subgraph "Core"
@@ -58,6 +60,11 @@ graph TD
         JS[JobScheduler]
         SB[SQLite Backend]
         RB[Redis Backend]
+    end
+
+    subgraph "Variables Store"
+        VS[VariableRepository]
+        ENC[Encryption - AES-256-GCM]
     end
 
     subgraph "External Clients"
@@ -81,6 +88,7 @@ graph TD
     LC --> SRV
 
     SRV --> AUTH --> HR & SR & QR & WR
+    SRV --> NG --> VR
     SRV --> ERR
 
     SR --> SE
@@ -97,6 +105,10 @@ graph TD
     QM --> RB
     QW --> QM
     QW --> N8N
+
+    VR --> VS
+    VS --> ENC
+    VS --> SQDB
 
     SCH --> SE
     SCH --> QM
@@ -245,6 +257,22 @@ Cron-based job schedules.
 | `created_at` | TEXT | ISO 8601 |
 | `last_run_at` | TEXT | Last successful tick |
 
+### `variables`
+
+The global variables store.
+
+| Column | Type | Description |
+|--------|------|-------------|
+| `key` | TEXT PK | Variable name (UPPER_SNAKE_CASE, 2-50 chars) |
+| `value` | TEXT | Plain text or encrypted (`enc.v1.<base64>`) |
+| `sensitive` | INTEGER | 1 = encrypted, 0 = plain |
+| `description` | TEXT | Human-readable description |
+| `category` | TEXT | Grouping category |
+| `created_at` | TEXT | ISO 8601 |
+| `updated_at` | TEXT | ISO 8601 |
+
+**Indexes:** `idx_vars_category`
+
 ## Key Design Decisions
 
 ### Why SQLite (not PostgreSQL)?
@@ -277,6 +305,22 @@ export function createSyncRouter(deps: SyncDeps): Router
 ### Atomic Commits vs Individual Commits
 
 When syncing 3+ changed workflows, propack uses GitHub's Git Data API to create a single atomic commit. For 1–2 changes, it uses the simpler Contents API with individual commits. This avoids flooding the commit history during large syncs while keeping simple operations lightweight.
+
+### Why Per-Variable Key Derivation?
+
+Sensitive variables are encrypted with AES-256-GCM using a unique derived key per variable. The master key is never used directly — HKDF-SHA256 derives a separate 256-bit key for each variable using the variable name as the `info` parameter. This means:
+
+- Compromising one variable's ciphertext doesn't help decrypt others
+- Rotating a single variable doesn't require re-encrypting all variables
+- The auth tag catches any tampering with the ciphertext
+
+### Why Network Guard Instead of Auth for Variable Reads?
+
+n8n workflows need to read variables via a simple HTTP Request node. Requiring an API key would mean either:
+1. Hardcoding the key in workflows (defeats the purpose), or
+2. Using n8n's credential store (complex setup, still ties to n8n internals)
+
+Instead, read endpoints use IP-based access control. In a typical Docker Compose setup, propack and n8n share an internal network. Requests from n8n use Docker bridge IPs (172.x.x.x), which pass the network guard automatically. Write operations still require the `x-propack-api-key` header.
 
 ### Workflow Normalization
 
