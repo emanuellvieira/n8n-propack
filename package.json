@@ -22,7 +22,7 @@
     "docker:build": "docker build -f docker/Dockerfile -t n8n-propack ."
   },
   "dependencies": {
-    "better-sqlite3": "^11.7.0",
+    "better-sqlite3": "^12.6.2",
     "bullmq": "^5.34.0",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
